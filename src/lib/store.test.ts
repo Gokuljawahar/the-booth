@@ -42,6 +42,11 @@ describe("memory store", () => {
     expect(pools).toHaveLength(2);
     expect(pools.find((p) => p.address === "a")!.name).toBe("renamed");
 
+    expect(await s.getCohortSummary()).toBeNull();
+    const summary = { horizonH: 24, tracked: 2, since: null, flagged: { n: 0, collapsed: 0, sharePct: null }, unflagged: { n: 0, collapsed: 0, sharePct: null } };
+    await s.putCohortSummary(summary);
+    expect(await s.getCohortSummary()).toEqual(summary);
+
     await s.putEpisode("2026-12-10", episode());
     await s.putEpisode("2026-12-11", episode());
     expect(await s.listEpisodeDates()).toEqual(["2026-12-11", "2026-12-10"]);
@@ -74,6 +79,16 @@ describe("upstash store", () => {
     const { impl } = fake([["a", JSON.stringify(rec("a")), "bad", "{not json"]]);
     const pools = await createUpstashStore("https://example.test", "t", impl).getPools();
     expect(pools.map((p) => p.address)).toEqual(["a"]);
+  });
+
+  it("stores and reads the small summary with SET and GET", async () => {
+    const summary = { horizonH: 24, tracked: 1, since: null, flagged: { n: 0, collapsed: 0, sharePct: null }, unflagged: { n: 0, collapsed: 0, sharePct: null } };
+    const { impl, calls } = fake(["OK", JSON.stringify(summary), null]);
+    const s = createUpstashStore("https://example.test", "t", impl);
+    await s.putCohortSummary(summary);
+    expect(calls[0].cmd.slice(0, 2)).toEqual(["SET", "booth:cohort-summary"]);
+    expect(await s.getCohortSummary()).toEqual(summary);
+    expect(await s.getCohortSummary()).toBeNull();
   });
 
   it("refuses to touch storage with an invalid episode date", async () => {

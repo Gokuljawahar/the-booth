@@ -43,6 +43,11 @@ describe("runTick", () => {
     expect(saved.get("thin")!.flagged).toBe(true);
     expect(saved.get("thin")!.checks[0]).toMatchObject({ horizonH: 1, status: "ok", reserveUsd: 1_000 });
     expect(saved.get("deep")!.checks[0].reserveUsd).toBe(79_000);
+
+    // The small scoreboard summary is saved for page loads.
+    const summary = await store.getCohortSummary();
+    expect(summary).not.toBeNull();
+    expect(summary!.tracked).toBe(2);
   });
 
   it("does not record a check when the data request fails, and retries on the next run", async () => {

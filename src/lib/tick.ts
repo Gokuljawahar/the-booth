@@ -4,6 +4,7 @@
 import type { Pool } from "./coingecko";
 import {
   applySnapshots,
+  bestSummary,
   dueHorizons,
   ingestNewPools,
   type PoolRecord,
@@ -75,6 +76,8 @@ export async function runTick(deps: TickDeps): Promise<TickResult> {
   }
 
   if (changed.size > 0) await store.upsertPools([...changed.values()]);
+  // Page loads read only this small summary, never the full list of pools.
+  if (known.size > 0) await store.putCohortSummary(bestSummary([...known.values()]));
 
   return {
     store: store.kind,

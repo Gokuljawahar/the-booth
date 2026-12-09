@@ -5,13 +5,16 @@
 // local development but loses history on restart; the UI says so when it happens.
 
 import type { Broadcast } from "./agent";
-import type { PoolRecord } from "./cohort";
+import type { CohortSummary, PoolRecord } from "./cohort";
 
 export interface Store {
   kind: "upstash" | "memory";
   getPools(): Promise<PoolRecord[]>;
   /** Insert or replace the given pool records. */
   upsertPools(pools: PoolRecord[]): Promise<void>;
+  /** Small precomputed scoreboard, so page loads never read every tracked pool. */
+  getCohortSummary(): Promise<CohortSummary | null>;
+  putCohortSummary(summary: CohortSummary): Promise<void>;
   getEpisode(date: string): Promise<Broadcast | null>;
   putEpisode(date: string, episode: Broadcast): Promise<void>;
   listEpisodeDates(): Promise<string[]>;
@@ -23,13 +26,21 @@ export const isValidDate = (s: string) => DATE_RE.test(s) && !Number.isNaN(Date.
 
 const K_POOLS = "booth:pools";
 const K_DATES = "booth:episode-dates";
+const K_SUMMARY = "booth:cohort-summary";
 const kEpisode = (d: string) => `booth:episode:${d}`;
 
 export function createMemoryStore(): Store {
   const pools = new Map<string, PoolRecord>();
   const episodes = new Map<string, Broadcast>();
+  let summary: CohortSummary | null = null;
   return {
     kind: "memory",
+    async getCohortSummary() {
+      return summary;
+    },
+    async putCohortSummary(s) {
+      summary = s;
+    },
     async getPools() {
       return [...pools.values()];
     },
@@ -70,6 +81,17 @@ export function createUpstashStore(
 
   return {
     kind: "upstash",
+    async getCohortSummary() {
+      const raw = await run<string | null>(["GET", K_SUMMARY]);
+      try {
+        return raw ? (JSON.parse(raw) as CohortSummary) : null;
+      } catch {
+        return null;
+      }
+    },
+    async putCohortSummary(s) {
+      await run(["SET", K_SUMMARY, JSON.stringify(s)]);
+    },
     async getPools() {
       const flat = (await run<string[] | null>(["HGETALL", K_POOLS])) ?? [];
       const out: PoolRecord[] = [];
