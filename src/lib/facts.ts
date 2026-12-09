@@ -2,7 +2,8 @@
 // from. Scripts are written as templates containing {fN} tokens, never raw
 // digits, so a number cannot reach the audience without a traceable origin.
 
-export type FactKind = "usd" | "pct" | "count" | "hours";
+// "pct" is a signed change (+4.2%); "share" is a proportion of a group (60%).
+export type FactKind = "usd" | "pct" | "share" | "count" | "hours";
 
 export type Fact = {
   id: string; // e.g. "f3"
@@ -36,9 +37,11 @@ export class FactBook {
         ? formatUsd(value)
         : kind === "pct"
           ? formatPct(value)
-          : kind === "hours"
-            ? `${Math.max(0, Math.round(value))}h`
-            : String(Math.round(value));
+          : kind === "share"
+            ? `${Math.round(value)}%`
+            : kind === "hours"
+              ? `${Math.max(0, Math.round(value))}h`
+              : String(Math.round(value));
     this.facts.push({ id, label, value, display, sourceKey });
     return `{${id}}`;
   }

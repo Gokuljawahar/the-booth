@@ -176,3 +176,33 @@
     gap: 2px;
   }
 }
+
+.finding {
+  border-color: var(--accent);
+  background: linear-gradient(180deg, rgba(25, 227, 161, 0.08), var(--panel));
+}
+
+.notice {
+  background: rgba(255, 176, 32, 0.1);
+  border: 1px solid var(--warn);
+  border-radius: 12px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  font-size: 14px;
+}
+
+.tracker {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 8px 0 0;
+}
+
+.tweet {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}

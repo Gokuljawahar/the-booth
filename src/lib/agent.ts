@@ -4,17 +4,18 @@
 // self-check drops any line that would say a number it cannot trace.
 
 import type { MarketCoin, Pool, SolPrice, Source } from "./coingecko";
+import { THIN_POOL_RESERVE_USD, verdict, type CohortSummary } from "./cohort";
 import { FactBook, findUngrounded, safeName, tokenIds, type Fact } from "./facts";
 
 export const THRESHOLDS = {
   minCoinVolumeUsd: 250_000, // movers below this are too thin to broadcast
   minPoolReserveUsd: 50_000, // trending pools below this don't get airtime
-  thinPoolReserveUsd: 25_000, // new pools below this are flagged as high risk
+  thinPoolReserveUsd: THIN_POOL_RESERVE_USD, // new pools below this are flagged as high risk
 };
 
 export type Segment = {
   id: string;
-  kind: "open" | "mover" | "pool" | "newpool";
+  kind: "open" | "finding" | "mover" | "pool" | "newpool";
   title: string;
   template: string; // contains {fN} tokens, never raw numbers
 };
@@ -30,7 +31,15 @@ export type Input = {
   markets: MarketCoin[];
   trending: Pool[];
   newPools: Pool[];
-  sources: { sol: Source; markets: Source; trending: Source; newPools: Source };
+  /** The Booth's own scoreboard of past calls; omitted when nothing is tracked yet. */
+  cohort?: CohortSummary | null;
+  sources: {
+    sol: Source;
+    markets: Source;
+    trending: Source;
+    newPools: Source;
+    cohort?: Source;
+  };
 };
 
 export type Broadcast = {
@@ -39,9 +48,18 @@ export type Broadcast = {
   decisions: Decision[];
   facts: Fact[];
   sources: Record<string, Source>;
+  cohort: CohortSummary | null;
 };
 
 type Draft = Segment & { entities: string[] };
+
+// Scripts may not contain literal digits, so horizons are spoken as words.
+const HORIZON_WORDS: Record<number, string> = {
+  1: "an hour",
+  6: "six hours",
+  24: "a day",
+  72: "three days",
+};
 
 export function buildBroadcast(input: Input, now: Date = new Date()): Broadcast {
   const book = new FactBook();
@@ -71,6 +89,39 @@ export function buildBroadcast(input: Input, now: Date = new Date()): Broadcast 
     });
   } else {
     decisions.push({ action: "skipped", subject: "Market open", reason: "SOL price was unavailable." });
+  }
+
+  // 1b. The scoreboard: did our earlier high-risk flags hold up? Reported win or lose.
+  if (input.cohort && input.cohort.tracked > 0) {
+    const c = input.cohort;
+    const v = verdict(c);
+    const when = HORIZON_WORDS[c.horizonH] ?? "the tracking window";
+    const nF = book.add("Flagged pools tracked to this point", c.flagged.n, "count", "cohort");
+    let template: string;
+    if (v === "filling") {
+      template = `Scoreboard check: only ${nF} pools we flagged as high risk have been tracked for ${when} so far, too few to judge our flags. We keep counting and will report the result either way.`;
+    } else {
+      const cF = book.add("Flagged pools that collapsed", c.flagged.collapsed, "count", "cohort");
+      const pF = book.add("Share of flagged pools that collapsed", c.flagged.sharePct as number, "share", "cohort");
+      const lead = `Of the ${nF} new pools we flagged as high risk, ${cF} (${pF}) lost at least half their liquidity within ${when}.`;
+      if (v === "flagged_only") {
+        template = `${lead} Too few unflagged pools have been tracked yet to compare.`;
+      } else {
+        const nU = book.add("Unflagged pools tracked to this point", c.unflagged.n, "count", "cohort");
+        const cU = book.add("Unflagged pools that collapsed", c.unflagged.collapsed, "count", "cohort");
+        const pU = book.add("Share of unflagged pools that collapsed", c.unflagged.sharePct as number, "share", "cohort");
+        template =
+          v === "flags_worked"
+            ? `${lead} Of the ${nU} we did not flag, ${cU} (${pU}) did. The flags earned their keep.`
+            : `${lead} Of the ${nU} we did not flag, ${cU} (${pU}) did. The flags did not beat chance this time, and we are publishing that anyway.`;
+      }
+    }
+    drafts.push({ id: "scoreboard", kind: "finding", title: "Scoreboard: did our flags hold up?", template, entities: [] });
+    decisions.push({
+      action: "aired",
+      subject: "Scoreboard",
+      reason: "Our own past calls are reported every episode, whether they were right or wrong.",
+    });
   }
 
   // 2. Movers: biggest 24h moves among coins with real volume.
@@ -202,12 +253,23 @@ export function buildBroadcast(input: Input, now: Date = new Date()): Broadcast 
     markets: input.sources.markets,
     trending: input.sources.trending,
     newPools: input.sources.newPools,
+    cohort: input.sources.cohort ?? {
+      endpoint: "Booth cohort tracker",
+      fetchedAt: now.toISOString(),
+    },
     policy: { endpoint: "Agent threshold (src/lib/agent.ts)", fetchedAt: now.toISOString() },
   };
   const sources: Record<string, Source> = {};
   for (const f of book.facts) sources[f.sourceKey] = all[f.sourceKey];
 
-  return { generatedAt: now.toISOString(), segments, decisions, facts: book.facts, sources };
+  return {
+    generatedAt: now.toISOString(),
+    segments,
+    decisions,
+    facts: book.facts,
+    sources,
+    cohort: input.cohort ?? null,
+  };
 }
 
 // ---- Rendering helpers (used by the UI and by tests) ----

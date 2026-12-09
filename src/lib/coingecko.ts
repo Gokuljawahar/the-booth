@@ -149,7 +149,22 @@ export async function fetchTrendingPools() {
   return { data: parsePools(r.data), source: r.source };
 }
 
-export async function fetchNewPools() {
-  const r = await cg<unknown>("/onchain/networks/solana/new_pools", { page: 1 });
+export async function fetchNewPools(page = 1) {
+  const r = await cg<unknown>("/onchain/networks/solana/new_pools", { page });
+  return { data: parsePools(r.data), source: r.source };
+}
+
+/** Max addresses per request on the Analyst plan (per the CoinGecko docs). */
+export const MAX_POOLS_PER_REQUEST = 50;
+
+/**
+ * Current data for specific pools. Pools CoinGecko no longer knows are simply
+ * absent from the response, so the caller decides what "absent" means.
+ */
+export async function fetchPoolsByAddress(addresses: string[]) {
+  if (addresses.length === 0) return { data: [] as Pool[], source: null };
+  const r = await cg<unknown>(
+    `/onchain/networks/solana/pools/multi/${addresses.slice(0, MAX_POOLS_PER_REQUEST).join(",")}`,
+  );
   return { data: parsePools(r.data), source: r.source };
 }
