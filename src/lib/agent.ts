@@ -6,6 +6,7 @@
 import type { MarketCoin, Pool, SolPrice, Source } from "./coingecko";
 import { THIN_POOL_RESERVE_USD, verdict, type CohortSummary } from "./cohort";
 import { FactBook, findUngrounded, safeName, tokenIds, type Fact } from "./facts";
+import { displayName } from "./names";
 
 export const THRESHOLDS = {
   minCoinVolumeUsd: 250_000, // movers below this are too thin to broadcast
@@ -53,6 +54,10 @@ export type Broadcast = {
 
 type Draft = Segment & { entities: string[] };
 
+// Names come from the open internet; offensive ones are withheld (see names.ts).
+const poolName = (p: Pool) => displayName(safeName(p.name), p.address);
+const coinName = (c: MarketCoin) => displayName(safeName(c.name));
+
 // Scripts may not contain literal digits, so horizons are spoken as words.
 const HORIZON_WORDS: Record<number, string> = {
   1: "an hour",
@@ -75,7 +80,7 @@ export function buildBroadcast(input: Input, now: Date = new Date()): Broadcast 
 
   // 1. Market open: SOL price and day change.
   if (input.sol) {
-    const price = book.add("SOL price (USD)", input.sol.usd, "usd", "sol");
+    const price = book.add("SOL price (USD)", input.sol.usd, "price", "sol");
     const change =
       input.sol.change24hPct !== null
         ? book.add("SOL 24h change", input.sol.change24hPct, "pct", "sol")
@@ -137,16 +142,18 @@ export function buildBroadcast(input: Input, now: Date = new Date()): Broadcast 
     const vol = book.add(`${c.symbol} 24h volume`, c.volume24hUsd as number, "usd", "markets");
     decisions.push({
       action: "skipped",
-      subject: safeName(c.name),
+      subject: coinName(c),
       reason: `Daily volume of ${vol} is under the ${volumeFloor()} floor, so this move is not broadcast.`,
     });
   }
 
   for (const c of liquid.slice(0, 2)) {
-    const name = safeName(c.name);
-    const symbol = safeName(c.symbol);
+    const name = coinName(c);
+    const symbol = displayName(safeName(c.symbol));
+    // Many tokens have the same name and ticker; say it once.
+    const who = name.toLowerCase() === symbol.toLowerCase() ? name : `${name} (${symbol})`;
     const ch = book.add(`${symbol} 24h change`, c.change24hPct as number, "pct", "markets");
-    const price = book.add(`${symbol} price (USD)`, c.priceUsd as number, "usd", "markets");
+    const price = book.add(`${symbol} price (USD)`, c.priceUsd as number, "price", "markets");
     const vol = book.add(`${symbol} 24h volume`, c.volume24hUsd as number, "usd", "markets");
     const hour =
       c.change1hPct !== null ? book.add(`${symbol} 1h change`, c.change1hPct, "pct", "markets") : null;
@@ -154,7 +161,7 @@ export function buildBroadcast(input: Input, now: Date = new Date()): Broadcast 
       id: `mover-${c.id}`,
       kind: "mover",
       title: `Mover: ${symbol}`,
-      template: `${name} (${symbol}) moved ${ch} over the past day and is now ${price}, on ${vol} of volume.${hour ? ` Over the last hour: ${hour}.` : ""}`,
+      template: `${who} moved ${ch} over the past day and is now ${price}, on ${vol} of volume.${hour ? ` Over the last hour: ${hour}.` : ""}`,
       entities: [name, symbol],
     });
     decisions.push({ action: "aired", subject: name, reason: `Largest move with volume above the ${volumeFloor()} floor.` });
@@ -164,15 +171,15 @@ export function buildBroadcast(input: Input, now: Date = new Date()): Broadcast 
   const trendingOk = input.trending.find((p) => (p.reserveUsd ?? 0) >= T.minPoolReserveUsd);
   for (const p of input.trending.filter((x) => x !== trendingOk).slice(0, 2)) {
     if (p.reserveUsd === null) continue;
-    const res = book.add(`${safeName(p.name)} liquidity`, p.reserveUsd, "usd", "trending");
+    const res = book.add(`${poolName(p)} liquidity`, p.reserveUsd, "usd", "trending");
     decisions.push({
       action: "skipped",
-      subject: safeName(p.name),
+      subject: poolName(p),
       reason: `Trending, but only ${res} in liquidity, below the ${reserveBar()} bar for airtime.`,
     });
   }
   if (trendingOk) {
-    const name = safeName(trendingOk.name);
+    const name = poolName(trendingOk);
     const res = book.add(`${name} liquidity`, trendingOk.reserveUsd as number, "usd", "trending");
     const vol =
       trendingOk.volume24hUsd !== null
@@ -195,14 +202,16 @@ export function buildBroadcast(input: Input, now: Date = new Date()): Broadcast 
   // 4. New pool desk: report launches, flag thin liquidity as high risk.
   for (const p of input.newPools.slice(0, 2)) {
     if (p.reserveUsd === null) {
-      decisions.push({ action: "skipped", subject: safeName(p.name), reason: "New pool had no liquidity data." });
+      decisions.push({ action: "skipped", subject: poolName(p), reason: "New pool had no liquidity data." });
       continue;
     }
-    const name = safeName(p.name);
+    const name = poolName(p);
     const res = book.add(`${name} liquidity`, p.reserveUsd, "usd", "newPools");
     const ageMs = p.createdAt ? now.getTime() - new Date(p.createdAt).getTime() : NaN;
-    const age = Number.isFinite(ageMs) ? book.add(`${name} age`, ageMs / 3_600_000, "hours", "newPools") : null;
-    const opened = age ? `opened ${age} ago` : "just opened";
+    const ageH = ageMs / 3_600_000;
+    // Under an hour reads as "0h ago", so say it in words instead.
+    const age = Number.isFinite(ageH) && ageH >= 1 ? book.add(`${name} age`, ageH, "hours", "newPools") : null;
+    const opened = age ? `opened ${age} ago` : Number.isFinite(ageH) ? "opened less than an hour ago" : "just opened";
     if (p.reserveUsd < T.thinPoolReserveUsd) {
       drafts.push({
         id: `new-${p.address}`,

@@ -3,7 +3,7 @@
 // digits, so a number cannot reach the audience without a traceable origin.
 
 // "pct" is a signed change (+4.2%); "share" is a proportion of a group (60%).
-export type FactKind = "usd" | "pct" | "share" | "count" | "hours";
+export type FactKind = "usd" | "price" | "pct" | "share" | "count" | "hours";
 
 export type Fact = {
   id: string; // e.g. "f3"
@@ -23,8 +23,19 @@ export function formatUsd(v: number): string {
   return `$${v.toPrecision(3)}`;
 }
 
+/** A unit price: never compacted to "$3.9K", always digits with separators. */
+export function formatPrice(v: number): string {
+  const abs = Math.abs(v);
+  if (abs >= 1) return `$${v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  if (abs === 0) return "$0";
+  return `$${v.toPrecision(3)}`;
+}
+
 export function formatPct(v: number): string {
-  return `${v >= 0 ? "+" : ""}${v.toFixed(1)}%`;
+  const r = Math.round(v * 10) / 10;
+  if (r === 0) return "0.0%"; // also avoids "-0.0%"
+  const body = Math.abs(r).toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return `${r > 0 ? "+" : "-"}${body}%`;
 }
 
 export class FactBook {
@@ -35,13 +46,15 @@ export class FactBook {
     const display =
       kind === "usd"
         ? formatUsd(value)
-        : kind === "pct"
-          ? formatPct(value)
-          : kind === "share"
-            ? `${Math.round(value)}%`
-            : kind === "hours"
-              ? `${Math.max(0, Math.round(value))}h`
-              : String(Math.round(value));
+        : kind === "price"
+          ? formatPrice(value)
+          : kind === "pct"
+            ? formatPct(value)
+            : kind === "share"
+              ? `${Math.round(value)}%`
+              : kind === "hours"
+                ? `${Math.max(0, Math.round(value))}h`
+                : String(Math.round(value));
     this.facts.push({ id, label, value, display, sourceKey });
     return `{${id}}`;
   }
