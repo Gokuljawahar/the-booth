@@ -25,7 +25,7 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 export const isValidDate = (s: string) => DATE_RE.test(s) && !Number.isNaN(Date.parse(s));
 
 const K_POOLS = "booth:pools";
-const K_DATES = "booth:episode-dates";
+const K_DATES = "booth:episode-index"; // hash: date -> "1" (HGETALL works on every Upstash-compatible proxy)
 const K_SUMMARY = "booth:cohort-summary";
 const kEpisode = (d: string) => `booth:episode:${d}`;
 
@@ -120,10 +120,11 @@ export function createUpstashStore(
     async putEpisode(date, episode) {
       if (!isValidDate(date)) throw new Error("Invalid episode date");
       await run(["SET", kEpisode(date), JSON.stringify(episode)]);
-      await run(["SADD", K_DATES, date]);
+      await run(["HSET", K_DATES, date, "1"]);
     },
     async listEpisodeDates() {
-      const dates = (await run<string[] | null>(["SMEMBERS", K_DATES])) ?? [];
+      const flat = (await run<string[] | null>(["HGETALL", K_DATES])) ?? [];
+      const dates = flat.filter((_, i) => i % 2 === 0);
       return dates.filter(isValidDate).sort().reverse();
     },
   };

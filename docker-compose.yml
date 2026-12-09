@@ -8,4 +8,29 @@ services:
       - "3000:3000"
     env_file:
       - .env.local
+    environment:
+      # Local stand-in for Upstash: Redis plus an Upstash-compatible REST proxy.
+      # Not published outside the compose network. For production use real Upstash.
+      UPSTASH_REDIS_REST_URL: http://srh:80
+      UPSTASH_REDIS_REST_TOKEN: local-dev-token
+    depends_on:
+      - srh
     restart: unless-stopped
+
+  srh:
+    image: hiett/serverless-redis-http:latest
+    environment:
+      SRH_MODE: env
+      SRH_TOKEN: local-dev-token
+      SRH_CONNECTION_STRING: redis://redis:6379
+    depends_on:
+      - redis
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+
+volumes:
+  redis-data:

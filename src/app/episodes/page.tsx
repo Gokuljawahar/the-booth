@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import SiteFooter from "@/components/SiteFooter";
 import { getStore } from "@/lib/store";
@@ -24,6 +25,7 @@ export default function EpisodesPage() {
 }
 
 async function EpisodeList() {
+  await connection(); // read storage per request, not at build time
   const store = getStore();
   const dates = await store.listEpisodeDates().catch(() => []);
   if (dates.length === 0) {

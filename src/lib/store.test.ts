@@ -91,6 +91,13 @@ describe("upstash store", () => {
     expect(await s.getCohortSummary()).toBeNull();
   });
 
+  it("saves and lists episode dates through a hash, newest first", async () => {
+    const { impl, calls } = fake([1, 1, ["2026-12-09", "1", "2026-12-10", "1"]]);
+    const s = createUpstashStore("https://example.test", "t", impl);
+    await s.putEpisode("2026-12-10", episode());
+    expect(calls[1].cmd).toEqual(["HSET", "booth:episode-index", "2026-12-10", "1"]);
+    expect(await s.listEpisodeDates()).toEqual(["2026-12-10", "2026-12-09"]);
+  });
   it("refuses to touch storage with an invalid episode date", async () => {
     const { impl, calls } = fake([]);
     const s = createUpstashStore("https://example.test", "t", impl);
