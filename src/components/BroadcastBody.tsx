@@ -15,6 +15,15 @@ type Props = {
 
 type OpenFact = { seg: string; i: number };
 
+const SOURCE_LABELS: Record<string, string> = {
+  sol: "SOL price",
+  markets: "Coin markets",
+  trending: "Trending pools",
+  newPools: "New pools",
+  cohort: "Booth scoreboard",
+  policy: "Agent thresholds",
+};
+
 export default function BroadcastBody({ data, siteUrl = "", storeKind }: Props) {
   const [copied, setCopied] = useState<number | "all" | null>(null);
   const [openFact, setOpenFact] = useState<OpenFact | null>(null);
@@ -93,6 +102,27 @@ export default function BroadcastBody({ data, siteUrl = "", storeKind }: Props) 
               );
             })()}
 
+          {s.kind === "finding" && c && !showScoreboard && (
+            <div className={styles.scoreboard} aria-label="Scoreboard still counting">
+              {[
+                { name: "Flagged high risk", n: c.flagged.n },
+                { name: "Not flagged", n: c.unflagged.n },
+              ].map((g) => (
+                <div key={g.name} className={`${styles.score} ${styles.scoreEmpty}`}>
+                  <div className={styles.scoreName}>{g.name}</div>
+                  <div className={styles.scoreBig} aria-hidden="true">
+                    --
+                  </div>
+                  <div className={styles.progress}>
+                    <span style={{ width: `${Math.min(100, (g.n / MIN_SAMPLE) * 100)}%` }} />
+                  </div>
+                  <div className={styles.scoreSub}>
+                    Still counting: {Math.min(g.n, MIN_SAMPLE)} of {MIN_SAMPLE} pools tracked
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
           {s.kind === "finding" && c && showScoreboard && (
             <div className={styles.scoreboard}>
               <div className={styles.score}>
@@ -165,7 +195,7 @@ export default function BroadcastBody({ data, siteUrl = "", storeKind }: Props) 
         <h2 className={styles.h2}>Sources</h2>
         {Object.entries(data.sources).map(([key, src]) => (
           <div key={key} className={styles.row}>
-            <span className={styles.tag}>{key}</span>
+            <span className={styles.tag}>{SOURCE_LABELS[key] ?? key}</span>
             <span className={styles.mono}>{new Date(src.fetchedAt).toLocaleTimeString()}</span>
             <span className={styles.mono}>{src.endpoint}</span>
           </div>

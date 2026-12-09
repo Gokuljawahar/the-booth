@@ -188,7 +188,27 @@
   border-left-color: var(--hit);
 }
 
-.scoreName {
+.scoreEmpty {
+  border-left-color: var(--line);
+  border: 1px dashed var(--line);
+  border-left: 4px solid var(--line);
+  background: transparent;
+}
+.scoreEmpty .scoreBig {
+  color: var(--muted);
+}
+.progress {
+  height: 6px;
+  background: var(--panel2);
+  border-radius: 3px;
+  overflow: hidden;
+  margin-top: 10px;
+}
+.progress span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}.scoreName {
   font-family: var(--font-display-stack);
   font-size: 24px;
   font-weight: 800;
