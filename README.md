@@ -85,6 +85,14 @@ Without storage the live broadcast still works, but history is not saved, so the
 
 `/api/tick` rejects any request without the secret.
 
+### Docker
+
+```bash
+docker compose up --build   # http://localhost:3000
+```
+
+Secrets come from .env.local at run time and are never copied into the image (.dockerignore excludes .env*). Set NEXT_PUBLIC_SITE_URL in your shell before building if the share links need your public URL, because that value is baked in at build time.
+
 Other scripts: `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`.
 
 ## Project layout
