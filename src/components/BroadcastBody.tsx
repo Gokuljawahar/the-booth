@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { renderParts, type Broadcast } from "@/lib/agent";
+import { MIN_SAMPLE } from "@/lib/cohort";
 import { buildThread } from "@/lib/share";
 import styles from "@/app/page.module.css";
 
@@ -12,8 +13,11 @@ type Props = {
   storeKind?: "upstash" | "memory";
 };
 
+type OpenFact = { seg: string; i: number };
+
 export default function BroadcastBody({ data, siteUrl = "", storeKind }: Props) {
   const [copied, setCopied] = useState<number | "all" | null>(null);
+  const [openFact, setOpenFact] = useState<OpenFact | null>(null);
 
   const date = data.generatedAt.slice(0, 10);
   const url = siteUrl ? `${siteUrl.replace(/\/$/, "")}/episode/${date}` : null;
@@ -30,6 +34,7 @@ export default function BroadcastBody({ data, siteUrl = "", storeKind }: Props) 
   };
 
   const c = data.cohort;
+  const showScoreboard = !!c && c.flagged.n >= MIN_SAMPLE;
 
   return (
     <>
@@ -39,31 +44,81 @@ export default function BroadcastBody({ data, siteUrl = "", storeKind }: Props) 
         </div>
       )}
 
-      <p className={styles.hint}>
-        Every highlighted figure is traceable: hover it to see the request it came from.
-      </p>
+      <p className={styles.hint}>Every highlighted figure is a receipt: select it to see the request it came from.</p>
 
       {data.segments.map((s) => (
         <section
           key={s.id}
           className={`${styles.segment} ${s.kind === "newpool" && s.title.includes("high risk") ? styles.segmentRisk : ""} ${s.kind === "finding" ? styles.finding : ""}`}
         >
-          <div className={styles.kicker}>{s.title}</div>
+          <h2 className={styles.kicker}>{s.title}</h2>
           <p className={styles.line}>
             {renderParts(s.template, data.facts).map((p, i) =>
               p.type === "text" ? (
                 <span key={i}>{p.text}</span>
               ) : (
-                <span
+                <button
                   key={i}
+                  type="button"
                   className={styles.fact}
-                  title={`${p.fact.label}\n${data.sources[p.fact.sourceKey]?.endpoint}\nfetched ${data.sources[p.fact.sourceKey]?.fetchedAt}`}
+                  aria-expanded={openFact?.seg === s.id && openFact.i === i}
+                  onClick={() =>
+                    setOpenFact(openFact?.seg === s.id && openFact.i === i ? null : { seg: s.id, i })
+                  }
                 >
                   {p.fact.display}
-                </span>
+                </button>
               ),
             )}
           </p>
+
+          {openFact?.seg === s.id &&
+            (() => {
+              const part = renderParts(s.template, data.facts)[openFact.i];
+              if (!part || part.type !== "fact") return null;
+              const src = data.sources[part.fact.sourceKey];
+              return (
+                <div className={styles.receipt}>
+                  <dl>
+                    <dt>Figure</dt>
+                    <dd>
+                      {part.fact.label}: {part.fact.display}
+                    </dd>
+                    <dt>Request</dt>
+                    <dd>{src?.endpoint}</dd>
+                    <dt>Fetched</dt>
+                    <dd>{src ? new Date(src.fetchedAt).toLocaleString() : "unknown"}</dd>
+                  </dl>
+                </div>
+              );
+            })()}
+
+          {s.kind === "finding" && c && showScoreboard && (
+            <div className={styles.scoreboard}>
+              <div className={styles.score}>
+                <div className={styles.scoreName}>Flagged high risk</div>
+                <div className={styles.scoreBig}>
+                  {Math.round(c.flagged.sharePct ?? 0)}
+                  <small>%</small>
+                </div>
+                <div className={styles.scoreSub}>
+                  {c.flagged.collapsed} of {c.flagged.n} lost half their liquidity
+                </div>
+              </div>
+              {c.unflagged.n >= MIN_SAMPLE && (
+                <div className={`${styles.score} ${styles.scoreCalm}`}>
+                  <div className={styles.scoreName}>Not flagged</div>
+                  <div className={styles.scoreBig}>
+                    {Math.round(c.unflagged.sharePct ?? 0)}
+                    <small>%</small>
+                  </div>
+                  <div className={styles.scoreSub}>
+                    {c.unflagged.collapsed} of {c.unflagged.n} lost half their liquidity
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </section>
       ))}
 

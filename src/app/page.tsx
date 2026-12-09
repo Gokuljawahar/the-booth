@@ -50,8 +50,9 @@ export default function Home() {
         <div>
           <h1 className={styles.title}>The Booth</h1>
           <span className={styles.onair}>
-            <span className={styles.dot} /> ON AIR · SOLANA MARKETS
+            <span className={styles.dot} /> On air
           </span>
+          <span className={styles.tagline}>Solana markets, with every call graded</span>
         </div>
         <div className={styles.controls}>
           {data && <span>Updated {new Date(data.generatedAt).toLocaleTimeString()}</span>}

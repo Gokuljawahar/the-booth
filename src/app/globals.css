@@ -1,12 +1,17 @@
 :root {
-  --bg: #0b0d12;
-  --panel: #131722;
-  --line: #232a3b;
-  --text: #e8ecf4;
-  --muted: #8b94a8;
-  --accent: #19e3a1;
+  color-scheme: dark;
+  --bg: #0d0f12;
+  --panel: #15181d;
+  --panel2: #1b1f26;
+  --line: #272c35;
+  --text: #e9ebef;
+  --muted: #98a0ac;
+  --accent: #ffb020; /* studio tally amber: on air, receipts, focus */
   --warn: #ffb020;
-  --bad: #ff5c6c;
+  --hit: #0aac23;
+  --hit-ink: #53c556;
+  --bad: #eb6263; /* misses and errors */
+  --font-display-stack: var(--font-display), "Arial Narrow", sans-serif;
 }
 
 * {
@@ -18,10 +23,27 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-body), system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 15px;
   line-height: 1.5;
 }
 
 a {
-  color: var(--accent);
+  color: var(--text);
+  text-decoration-color: var(--accent);
+  text-underline-offset: 3px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }
