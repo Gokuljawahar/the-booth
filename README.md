@@ -10,9 +10,11 @@ Built for the Long Tail hackathon (CoinGecko API x Superteam), **Analytics, Data
 
 Most crypto dashboards show numbers. The Booth shows what the numbers mean, and checks its own work.
 
-Each episode opens with a scoreboard line such as:
+Right after the market open, each episode reports a scoreboard line in this form (placeholders shown here; the real numbers appear only in the live app, computed from tracked pools):
 
-> Of the 14 new pools we flagged as high risk, 11 (79%) lost at least half their liquidity within a day. Of the 40 we did not flag, 6 (15%) did.
+> Of the N new pools we flagged as high risk, X (P%) lost at least half their liquidity within a day. Of the M we did not flag, Y (Q%) did.
+
+The wording adapts to the data. If a day of tracking is not available yet, it uses the longest shorter window with enough pools (six hours or an hour) and says which. Until at least 5 flagged pools have been tracked, it says there are too few to judge. If fewer than 5 unflagged pools exist, it reports only the flagged group.
 
 That finding is The Booth's own dataset: every hour it records the newest Solana pools, then re-checks them later. If the flags fail to beat chance, the episode says so. A source that publishes its misses is one you can trust, and a result like this is worth sharing.
 
